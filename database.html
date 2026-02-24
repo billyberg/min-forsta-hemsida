@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Min Databas-hemsida</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+            padding: 20px 0;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        #userList {
+            list-style: none;
+        }
+
+        #userList li {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .user-name {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .user-email {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .loading {
+            text-align: center;
+            color: #666;
+            padding: 20px;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .success {
+            background: #efe;
+            color: #3c3;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗄️ Min Databas-hemsida</h1>
+            <p style="color: white; opacity: 0.9;">Kopplad till Supabase</p>
+        </header>
+
+        <div class="card">
+            <h2>Lägg till användare</h2>
+            <div id="message"></div>
+            <form id="addUserForm">
+                <div class="form-group">
+                    <label for="name">Namn:</label>
+                    <input type="text" id="name" required>
+                </div>
+                <div class="form-group">
+                    <label for="email">Email:</label>
+                    <input type="email" id="email" required>
+                </div>
+                <button type="submit">Lägg till användare</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Alla användare</h2>
+            <div id="loadingUsers" class="loading">Laddar användare...</div>
+            <ul id="userList"></ul>
+        </div>
+    </div>
+
+    <!-- Ladda Supabase JavaScript-biblioteket -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        // VIKTIGT: BYT UT DESSA MED DINA EGNA VÄRDEN FRÅN SUPABASE!
+        const SUPABASE_URL = 'https://zeujbsxdzttbyradswpy.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpldWpic3hkenR0YnlyYWRzd3B5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE5MjM4ODQsImV4cCI6MjA4NzQ5OTg4NH0.JE8O4cO9dSABzXJCNdCOOVSsPd_8fTO4Pwvy-UDPy9Q';
+
+        // Skapa Supabase-klient
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // Hämta alla användare
+        async function loadUsers() {
+            const loadingDiv = document.getElementById('loadingUsers');
+            const userList = document.getElementById('userList');
+
+            try {
+                const { data, error } = await supabase
+                    .from('users')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                loadingDiv.style.display = 'none';
+
+                if (error) throw error;
+
+                if (data.length === 0) {
+                    userList.innerHTML = '<li>Inga användare ännu. Lägg till din första användare!</li>';
+                    return;
+                }
+
+                userList.innerHTML = data.map(user => `
+                    <li>
+                        <div class="user-name">${user.name}</div>
+                        <div class="user-email">${user.email}</div>
+                    </li>
+                `).join('');
+            } catch (error) {
+                loadingDiv.style.display = 'none';
+                userList.innerHTML = `<div class="error">Fel vid laddning: ${error.message}</div>`;
+            }
+        }
+
+        // Lägg till ny användare
+        async function addUser(event) {
+            event.preventDefault();
+
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+            const messageDiv = document.getElementById('message');
+
+            try {
+                const { data, error } = await supabase
+                    .from('users')
+                    .insert([
+                        { name: name, email: email }
+                    ]);
+
+                if (error) throw error;
+
+                messageDiv.innerHTML = '<div class="success">✓ Användare tillagd!</div>';
+                document.getElementById('addUserForm').reset();
+
+                // Ladda om listan
+                loadUsers();
+
+                // Ta bort meddelandet efter 3 sekunder
+                setTimeout(() => {
+                    messageDiv.innerHTML = '';
+                }, 3000);
+
+            } catch (error) {
+                messageDiv.innerHTML = `<div class="error">Fel: ${error.message}</div>`;
+            }
+        }
+
+        // Event listeners
+        document.getElementById('addUserForm').addEventListener('submit', addUser);
+
+        // Ladda användare när sidan laddas
+        loadUsers();
+    </script>
+</body>
+</html>
